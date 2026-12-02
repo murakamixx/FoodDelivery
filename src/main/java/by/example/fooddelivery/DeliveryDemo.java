@@ -21,7 +21,7 @@ public final class DeliveryDemo {
     private static final BigDecimal CENT = new BigDecimal("0.01");
     private static final BigDecimal SAMPLE_AMOUNT = new BigDecimal("25.00");
     private static final Customer CUSTOMER = new Customer(1, "Demo customer", "Demo delivery address");
-    private static final String DEMO_REVISION = "revision-2";
+    private static final String DEMO_REVISION = "revision-3";
 
     private DeliveryDemo() {
     }
