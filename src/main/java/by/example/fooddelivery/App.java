@@ -1,5 +1,6 @@
 package by.example.fooddelivery;
 
+import by.example.fooddelivery.config.ApplicationConfig;
 import by.example.fooddelivery.model.Customer;
 import by.example.fooddelivery.model.Dish;
 import by.example.fooddelivery.model.Order;
@@ -21,6 +22,16 @@ public class App {
     private static final Logger LOGGER = LoggerFactory.getLogger(App.class);
 
     public static void main(String[] args) throws IOException {
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load();
+        } catch (IllegalArgumentException exception) {
+            LOGGER.error("Configuration error: {}", exception.getMessage());
+            System.exit(2);
+            return;
+        }
+        LOGGER.info("Configuration loaded: environment={}, minimum={}, delivery={}",
+                config.environment(), config.minimumOrderAmount(), config.deliveryFee());
         PrometheusMeterRegistry registry =
                 new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
 
@@ -31,13 +42,17 @@ public class App {
 
             OrderService service = new OrderService(
                     new InMemoryOrderRepository(),
-                    new BigDecimal("20.00"),
-                    metrics);
+                    config.minimumOrderAmount(),
+                    config.deliveryFee(),
+                    metrics,
+                    null);
 
             OrderService failingService = new OrderService(
                     createFailingRepository(),
-                    new BigDecimal("20.00"),
-                    metrics);
+                    config.minimumOrderAmount(),
+                    config.deliveryFee(),
+                    metrics,
+                    null);
 
             server.start();
 
@@ -54,11 +69,11 @@ public class App {
                 }
 
                 if ("success".equals(command)) {
-                    executeOrder(service, orderId++, "25.00");
+                    executeOrder(service, orderId++, config.minimumOrderAmount());
                 } else if ("invalid".equals(command)) {
-                    executeOrder(service, orderId++, "10.00");
+                    executeOrder(service, orderId++, config.minimumOrderAmount().subtract(new BigDecimal("0.01")));
                 } else if ("error".equals(command)) {
-                    executeOrder(failingService, orderId++, "25.00");
+                    executeOrder(failingService, orderId++, config.minimumOrderAmount());
                 } else {
                     LOGGER.info(
                             "Available commands: success, invalid, error, exit");
@@ -70,14 +85,14 @@ public class App {
     }
 
     private static void executeOrder(
-            OrderService service, int orderId, String amount) {
+            OrderService service, int orderId, BigDecimal amount) {
         Customer customer = new Customer(
                 1, "Demo customer", "Demo delivery address");
 
         Order order = service.createOrder(orderId, customer);
         service.addDish(
                 order,
-                new Dish(1, "Pizza", new BigDecimal(amount)));
+                new Dish(1, "Pizza", amount));
 
         try {
             service.placeOrder(order);
